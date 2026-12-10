@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { Post } from "$lib/types";
+    import type { MusicSearchResult, Post } from "$lib/types";
     import * as Card from "$lib/components/ui/card";
     import { Button } from "$lib/components/ui/button";
     import { Input } from "$lib/components/ui/input";
@@ -286,25 +286,14 @@
     let musicSpotifyUrl = $state(untrack(() => post?.music?.spotifyUrl ?? ""));
     let musicYoutubeUrl = $state(untrack(() => post?.music?.youtubeUrl ?? ""));
 
-    // last.fm search
+    // music search
     type SearchMode = "album" | "track";
     let searchMode = $state<SearchMode>("album");
     let searchResults = $state<ComboboxItem[]>([]);
     let searchLoading = $state(false);
     let comboboxOpen = $state(false);
-    let rawMap = new Map<string, Record<string, unknown>>();
+    let resultMap = new Map<string, MusicSearchResult>();
     let debounceTimer: ReturnType<typeof setTimeout>;
-
-    function getImage(
-        images: { size: string; "#text": string }[],
-        ...sizes: string[]
-    ) {
-        for (const size of sizes) {
-            const found = images?.find((i) => i.size === size);
-            if (found?.["#text"]) return found["#text"];
-        }
-        return "";
-    }
 
     async function handleSearch(query: string) {
         clearTimeout(debounceTimer);
@@ -312,62 +301,32 @@
             searchResults = [];
             return;
         }
+        // long debounce to stay under the search rate limit
         debounceTimer = setTimeout(async () => {
             searchLoading = true;
-            rawMap.clear();
+            resultMap.clear();
             try {
-                const method =
-                    searchMode === "album" ? "album.search" : "track.search";
-                const qParam =
-                    searchMode === "album"
-                        ? `album=${encodeURIComponent(query)}`
-                        : `track=${encodeURIComponent(query)}`;
                 const res = await fetch(
-                    `/api/lastfm?method=${method}&${qParam}&limit=8`,
+                    `/api/music?type=${searchMode}&q=${encodeURIComponent(query)}`,
                 );
                 const data = await res.json();
+                const results: MusicSearchResult[] = data.results ?? [];
 
-                if (searchMode === "album") {
-                    const albums: Record<string, unknown>[] =
-                        data.results?.albummatches?.album ?? [];
-                    searchResults = albums.map((a) => {
-                        const key = `${a.artist}::${a.name}`;
-                        rawMap.set(key, a);
-                        return {
-                            value: key,
-                            label: String(a.name),
-                            sublabel: String(a.artist),
-                            image: getImage(
-                                a.image as { size: string; "#text": string }[],
-                                "medium",
-                                "small",
-                            ),
-                        };
-                    });
-                } else {
-                    const tracks: Record<string, unknown>[] =
-                        data.results?.trackmatches?.track ?? [];
-                    searchResults = tracks.map((t) => {
-                        const key = `${t.artist}::${t.name}`;
-                        rawMap.set(key, t);
-                        return {
-                            value: key,
-                            label: String(t.name),
-                            sublabel: String(t.artist),
-                            image: getImage(
-                                t.image as { size: string; "#text": string }[],
-                                "medium",
-                                "small",
-                            ),
-                        };
-                    });
-                }
+                searchResults = results.map((r) => {
+                    resultMap.set(r.id, r);
+                    return {
+                        value: r.id,
+                        label: r.title,
+                        sublabel: r.artist,
+                        image: r.cover,
+                    };
+                });
             } catch {
                 searchResults = [];
             } finally {
                 searchLoading = false;
             }
-        }, 300);
+        }, 600);
     }
 
     function fillServiceUrls(artist: string, title: string) {
@@ -377,49 +336,15 @@
         musicYoutubeUrl = `https://www.youtube.com/results?search_query=${q}`;
     }
 
-    async function handleSelect(item: ComboboxItem) {
-        const raw = rawMap.get(item.value);
-        if (!raw) return;
+    function handleSelect(item: ComboboxItem) {
+        const result = resultMap.get(item.value);
+        if (!result) return;
 
-        if (searchMode === "album") {
-            musicArtist = item.sublabel ?? "";
-            musicAlbum = item.label;
-            musicTitle = item.label;
-            musicCoverUrl = getImage(
-                raw.image as { size: string; "#text": string }[],
-                "large",
-                "medium",
-            );
-            fillServiceUrls(musicArtist, musicTitle);
-        } else {
-            musicTitle = item.label;
-            musicArtist = item.sublabel ?? "";
-            musicCoverUrl = getImage(
-                raw.image as { size: string; "#text": string }[],
-                "large",
-                "medium",
-            );
-            fillServiceUrls(musicArtist, musicTitle);
-            // Fetch album info for the track
-            try {
-                const res = await fetch(
-                    `/api/lastfm?method=track.getInfo&artist=${encodeURIComponent(item.sublabel ?? "")}&track=${encodeURIComponent(item.label)}&autocorrect=1`,
-                );
-                const data = await res.json();
-                const album = data.track?.album;
-                if (album) {
-                    musicAlbum = String(album.title ?? "");
-                    const albumCover = getImage(
-                        album.image as { size: string; "#text": string }[],
-                        "extralarge",
-                        "large",
-                    );
-                    if (albumCover) musicCoverUrl = albumCover;
-                }
-            } catch {
-                // user can fill manually
-            }
-        }
+        musicArtist = result.artist;
+        musicAlbum = result.album;
+        musicTitle = result.title;
+        musicCoverUrl = result.cover;
+        fillServiceUrls(musicArtist, musicTitle);
     }
 
     const isEdit = $derived(!!post);
@@ -727,8 +652,8 @@
                             items={searchResults}
                             loading={searchLoading}
                             bind:open={comboboxOpen}
-                            placeholder="search last.fm..."
-                            triggerText="search last.fm →"
+                            placeholder="search music..."
+                            triggerText="search music →"
                             onSearch={handleSearch}
                             onSelect={handleSelect}
                         />

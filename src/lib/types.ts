@@ -35,3 +35,11 @@ export interface Settings {
 	backgroundKey: string | null;
 	accentColor: string | null;
 }
+
+export interface MusicSearchResult {
+	id: string;
+	artist: string;
+	album: string;
+	title: string;
+	cover: string;
+}

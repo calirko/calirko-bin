@@ -30,7 +30,6 @@ services:
       MINIO_BUCKET: ${MINIO_BUCKET:-calirko-bin}
       MINIO_PUBLIC_URL: ${MINIO_PUBLIC_URL}
       BODY_SIZE_LIMIT: ${BODY_SIZE_LIMIT:-104857600}
-      LASTFM_API_KEY: ${LASTFM_API_KEY}
     volumes:
       - db-data:/app/data
     networks:
