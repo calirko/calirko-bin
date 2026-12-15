@@ -8,6 +8,7 @@ const DEFAULT_SETTINGS: Settings = {
   slogan: "calirko's personal log",
   backgroundKey: null,
   accentColor: null,
+  discordUrl: null,
 };
 
 type DB = { posts: Post[]; settings: Settings };

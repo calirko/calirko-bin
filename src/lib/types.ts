@@ -34,6 +34,7 @@ export interface Settings {
 	slogan: string;
 	backgroundKey: string | null;
 	accentColor: string | null;
+	discordUrl: string | null;
 }
 
 export interface MusicSearchResult {

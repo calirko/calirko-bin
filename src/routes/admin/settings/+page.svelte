@@ -99,6 +99,21 @@
     </div>
 
     <div class="flex flex-col gap-1.5">
+        <label for="discord-url" class="text-sm font-medium">discord invite</label>
+        <Input
+            id="discord-url"
+            name="discordUrl"
+            type="url"
+            value={data.discordUrl ?? ""}
+            placeholder="https://discord.gg/..."
+            class="bg-muted px-3 py-1.5 text-sm w-full"
+        />
+        <p class="text-xs text-muted-foreground">
+            calirko.com/discord redirects here. empty sends it to the home page.
+        </p>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
         <label class="text-sm font-medium" for="accent-color">accent tint</label
         >
         <div class="flex items-center gap-3">

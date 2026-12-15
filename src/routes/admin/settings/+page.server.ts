@@ -10,9 +10,22 @@ export const load: PageServerLoad = async () => {
 		slogan: settings.slogan,
 		backgroundUrl: settings.backgroundKey ? getFileUrl(settings.backgroundKey) : null,
 		backgroundKey: settings.backgroundKey,
-		accentColor: settings.accentColor
+		accentColor: settings.accentColor,
+		discordUrl: settings.discordUrl
 	};
 };
+
+// /discord redirects here, so only accept real invite links (no open redirect)
+function isDiscordInvite(value: string): boolean {
+	try {
+		const url = new URL(value);
+		if (url.protocol !== 'https:') return false;
+		if (url.hostname === 'discord.gg') return url.pathname.length > 1;
+		return url.hostname === 'discord.com' && url.pathname.startsWith('/invite/');
+	} catch {
+		return false;
+	}
+}
 
 export const actions: Actions = {
 	save: async ({ request }) => {
@@ -21,11 +34,20 @@ export const actions: Actions = {
 		const bgFile = formData.get('background') as File | null;
 		const removeBackground = formData.get('removeBackground') === 'true';
 		const accentColor = (formData.get('accentColor') as string)?.trim() || null;
+		const discordUrl = (formData.get('discordUrl') as string)?.trim() || null;
 
 		if (!slogan) return fail(400, { error: 'slogan cannot be empty' });
+		if (discordUrl && !isDiscordInvite(discordUrl))
+			return fail(400, { error: 'discord link must be a discord.gg or discord.com/invite url' });
 
-		const patch: { slogan: string; backgroundKey?: string | null; accentColor?: string | null } = {
+		const patch: {
+			slogan: string;
+			backgroundKey?: string | null;
+			accentColor?: string | null;
+			discordUrl?: string | null;
+		} = {
 			slogan,
+			discordUrl,
 			accentColor: /^#[0-9a-f]{6}$/i.test(accentColor ?? '') ? accentColor : null
 		};
 
