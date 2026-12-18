@@ -31,7 +31,7 @@
 
     const stats = $derived([
         { label: "views (30d)", value: String(a.totals.views) },
-        { label: "unique visitors", value: String(a.totals.uniqueVisitors) },
+        { label: "visitors (per day, summed)", value: String(a.totals.uniqueVisitors) },
         { label: "views (24h)", value: String(a.totals.last24hViews) },
         { label: "median time", value: fmtDwell(a.totals.medianDwellMs) },
     ]);
@@ -99,7 +99,8 @@
             <Card.Content>
                 <BarChart
                     data={a.countries.map((c) => ({
-                        label: `${flag(c.country)} ${c.country}`,
+                        label: c.country,
+                        icon: flag(c.country),
                         value: c.views,
                     }))}
                     empty="no geo data — enable Cloudflare visitor location headers"

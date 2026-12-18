@@ -59,6 +59,19 @@ function getDb(): SqliteDb | null {
           dwell_ms INTEGER NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_views_ts ON views(ts);
+        -- browser-confirmed views only (see capture.ts); the legacy views
+        -- table above was server-side counting and is kept only until pruned
+        CREATE TABLE IF NOT EXISTS pageviews (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          ts INTEGER NOT NULL,
+          path TEXT NOT NULL,
+          referrer TEXT,
+          country TEXT,
+          ua TEXT,
+          visitor_hash TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_pageviews_ts ON pageviews(ts);
+        CREATE INDEX IF NOT EXISTS idx_pageviews_visitor ON pageviews(visitor_hash, ts);
         CREATE INDEX IF NOT EXISTS idx_dwell_ts ON dwell(ts);
       `);
     } catch (err) {
@@ -79,13 +92,21 @@ export interface ViewRecord {
   visitorHash: string;
 }
 
-export function insertView(r: ViewRecord): void {
+export function insertPageview(r: ViewRecord): void {
   const db = getDb();
   if (!db) return;
   db.prepare(
-    `INSERT INTO views (ts, path, referrer, country, ua, visitor_hash)
+    `INSERT INTO pageviews (ts, path, referrer, country, ua, visitor_hash)
      VALUES (?, ?, ?, ?, ?, ?)`,
   ).run(r.ts, r.path, r.referrer, r.country, r.ua, r.visitorHash);
+}
+
+export function recentlyViewed(visitorHash: string, path: string, since: number): boolean {
+  const db = getDb();
+  if (!db) return false;
+  return !!db
+    .prepare(`SELECT 1 FROM pageviews WHERE visitor_hash = ? AND path = ? AND ts >= ? LIMIT 1`)
+    .get(visitorHash, path, since);
 }
 
 export function insertDwell(path: string, dwellMs: number): void {
@@ -104,6 +125,7 @@ export function prune(maxAgeDays: number): void {
   if (!db) return;
   const cutoff = Date.now() - maxAgeDays * 86_400_000;
   db.prepare(`DELETE FROM views WHERE ts < ?`).run(cutoff);
+  db.prepare(`DELETE FROM pageviews WHERE ts < ?`).run(cutoff);
   db.prepare(`DELETE FROM dwell WHERE ts < ?`).run(cutoff);
 }
 
@@ -150,12 +172,12 @@ export function getAnalytics(rangeDays = 30): AnalyticsData {
   const totalsRow = db
     .prepare(
       `SELECT COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS visitors
-       FROM views WHERE ts >= ?`,
+       FROM pageviews WHERE ts >= ?`,
     )
     .get(since) as { views: number; visitors: number };
 
   const last24h = db
-    .prepare(`SELECT COUNT(*) AS c FROM views WHERE ts >= ?`)
+    .prepare(`SELECT COUNT(*) AS c FROM pageviews WHERE ts >= ?`)
     .get(now - 86_400_000) as { c: number };
 
   const dwellRows = db
@@ -167,7 +189,7 @@ export function getAnalytics(rangeDays = 30): AnalyticsData {
   // daily buckets, zero-filled
   const byDay = new Map<string, { views: number; visitorSet: Set<string> }>();
   const dayRows = db
-    .prepare(`SELECT ts, visitor_hash FROM views WHERE ts >= ?`)
+    .prepare(`SELECT ts, visitor_hash FROM pageviews WHERE ts >= ?`)
     .all(since) as { ts: number; visitor_hash: string }[];
   for (const row of dayRows) {
     const k = dayKey(row.ts);
@@ -192,7 +214,7 @@ export function getAnalytics(rangeDays = 30): AnalyticsData {
 
   const topPaths = db
     .prepare(
-      `SELECT path, COUNT(*) AS views FROM views WHERE ts >= ?
+      `SELECT path, COUNT(*) AS views FROM pageviews WHERE ts >= ?
        GROUP BY path ORDER BY views DESC LIMIT 10`,
     )
     .all(since) as { path: string; views: number }[];
@@ -201,7 +223,7 @@ export function getAnalytics(rangeDays = 30): AnalyticsData {
     db
       .prepare(
         `SELECT COALESCE(referrer, 'direct') AS referrer, COUNT(*) AS views
-         FROM views WHERE ts >= ?
+         FROM pageviews WHERE ts >= ?
          GROUP BY COALESCE(referrer, 'direct') ORDER BY views DESC LIMIT 10`,
       )
       .all(since) as { referrer: string; views: number }[]
@@ -210,14 +232,14 @@ export function getAnalytics(rangeDays = 30): AnalyticsData {
   const countries = db
     .prepare(
       `SELECT COALESCE(country, '??') AS country, COUNT(*) AS views
-       FROM views WHERE ts >= ?
+       FROM pageviews WHERE ts >= ?
        GROUP BY COALESCE(country, '??') ORDER BY views DESC LIMIT 12`,
     )
     .all(since) as { country: string; views: number }[];
 
   const recent = db
     .prepare(
-      `SELECT ts, path, country, referrer FROM views
+      `SELECT ts, path, country, referrer FROM pageviews
        ORDER BY ts DESC LIMIT 25`,
     )
     .all() as AnalyticsData["recent"];

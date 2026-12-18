@@ -6,6 +6,7 @@
     import Footer from "$lib/components/Footer.svelte";
     import Socials from "$lib/components/Socials.svelte";
     import { page } from "$app/state";
+    import { resolve } from "$app/paths";
     import { browser } from "$app/environment";
     import { onDestroy } from "svelte";
     import type { LayoutProps } from "./$types";
@@ -57,6 +58,48 @@
 
     onDestroy(() => {
         if (timer) clearInterval(timer);
+    });
+
+    // pageview beacon: a view counts only once the page has actually been
+    // on screen for a moment in a real browser. Scanners and plain HTTP
+    // clients never run this; the server filters the rest.
+    const VIEW_DELAY_MS = 2000;
+    let firstView = true;
+    $effect(() => {
+        if (!browser || navigator.webdriver) return;
+        const path = page.url.pathname; // tracked dep — restarts on SPA nav
+        // external referrer only applies to the landing page, not SPA navs
+        const referrer = firstView ? document.referrer : "";
+        firstView = false;
+        let viewTimer: ReturnType<typeof setTimeout> | undefined;
+        let sent = false;
+
+        const send = () => {
+            sent = true;
+            navigator.sendBeacon?.(
+                "/api/analytics/view",
+                new Blob([JSON.stringify({ path, referrer })], {
+                    type: "text/plain",
+                }),
+            );
+        };
+        const arm = () => {
+            if (!sent && !viewTimer && document.visibilityState === "visible")
+                viewTimer = setTimeout(send, VIEW_DELAY_MS);
+        };
+        const disarm = () => {
+            clearTimeout(viewTimer);
+            viewTimer = undefined;
+        };
+        const onVisibility = () =>
+            document.visibilityState === "visible" ? arm() : disarm();
+
+        arm();
+        document.addEventListener("visibilitychange", onVisibility);
+        return () => {
+            disarm();
+            document.removeEventListener("visibilitychange", onVisibility);
+        };
     });
 
     // time-on-page beacon: measure visible dwell time and report it per pageview.
@@ -135,6 +178,7 @@
     <meta name="twitter:image" content={imageUrl} />
 
     {#if data.accentHue != null}
+        <!-- eslint-disable-next-line svelte/no-at-html-tags -- numeric value only -->
         {@html `<style>:root{--tint-h:${Math.round(data.accentHue)};--tint-c:0.015}</style>`}
     {/if}
 </svelte:head>
@@ -146,7 +190,7 @@
             <div class="flex items-center justify-between gap-3">
                 <div class="min-w-0">
                     <a
-                        href="/"
+                        href={resolve("/")}
                         class="font-bold text-2xl mb-1 typewriter-link relative"
                         onmouseenter={startEmote}
                         onmouseleave={stopEmote}

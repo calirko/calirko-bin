@@ -1,19 +1,18 @@
 import { redirect } from '@sveltejs/kit';
 import { getSettings } from '$lib/server/db';
-import { BOT_RE, recordView } from '$lib/server/analytics/capture';
+import { isBrowserNavigation, recordPageview } from '$lib/server/analytics/capture';
 import type { RequestHandler } from './$types';
 
 // Short link for the TikTok bio. The invite lives in admin settings so it can
-// change without a redeploy. Redirects aren't HTML, so the hook's analytics
-// skips them: record the visit here instead.
+// change without a redeploy. A redirect never runs the page's view beacon, so
+// the visit is recorded here, for real browser navigations only.
 export const GET: RequestHandler = async (event) => {
 	const { discordUrl } = await getSettings();
 	if (!discordUrl) redirect(307, '/');
 
-	const ua = event.request.headers.get('user-agent') ?? '';
-	if (ua && !BOT_RE.test(ua)) {
+	if (isBrowserNavigation(event)) {
 		try {
-			recordView(event);
+			recordPageview(event, '/discord', event.request.headers.get('referer'));
 		} catch {
 			/* analytics must never affect the redirect */
 		}

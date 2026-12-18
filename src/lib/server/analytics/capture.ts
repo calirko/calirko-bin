@@ -1,43 +1,56 @@
 import { createHmac } from "crypto";
 import { env } from "$env/dynamic/private";
 import type { RequestEvent } from "@sveltejs/kit";
-import { insertView } from "./db.js";
+import { SESSION_COOKIE, verifySessionToken } from "$lib/server/auth";
+import { insertPageview, recentlyViewed } from "./db.js";
 
-const SKIP_PREFIXES = [
-  "/admin",
-  "/media",
-  "/_app",
-  "/api",
-  "/favicon",
-  "/robots",
-  "/sitemap",
-];
-
-const SKIP_EXT =
-  /\.(?:js|css|map|png|jpe?g|webp|avif|gif|svg|ico|woff2?|ttf|mp4|webm|mp3|json|txt|xml)$/i;
+const SKIP_PREFIXES = ["/admin", "/media", "/_app", "/api"];
 
 export const BOT_RE =
-  /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|embedly|quora|pinterest|vkshare|whatsapp|telegram|discord|headless|lighthouse|pingdom|uptime|monitor|healthcheck|curl|wget|python-requests|go-http|axios|node-fetch/i;
+  /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|embedly|quora|pinterest|vkshare|whatsapp|telegram|discord|headless|lighthouse|pingdom|uptime|monitor|healthcheck|curl|wget|python|go-http|axios|node-fetch|perplexity|scan|censys|checker|palo ?alto|mozlila|phantom|selenium|puppeteer|playwright/i;
 
-export function shouldTrack(event: RequestEvent, response: Response): boolean {
-  const p = event.url.pathname;
+/** Same visitor re-loading the same page within this window counts once. */
+const DEDUPE_MS = 30 * 60_000;
 
-  if (SKIP_PREFIXES.some((s) => p === s || p.startsWith(s + "/"))) return false;
-  if (SKIP_EXT.test(p)) return false;
-  if (p.endsWith("__data.json")) return false;
+/**
+ * Gate for browser beacons. Views are reported by the page's own JS after it
+ * has been visible for a moment, so scanners and plain HTTP clients never
+ * reach this; this check drops the rest (bots with JS, cross-site posts, me).
+ */
+export function isHumanBeacon(event: RequestEvent): boolean {
+  // sendBeacon from our own page is always same-origin in modern browsers
+  if (event.request.headers.get("sec-fetch-site") !== "same-origin") return false;
+  return isHumanClient(event);
+}
 
-  // SvelteKit / browser prefetch hints
-  if (event.request.headers.get("sec-purpose")?.includes("prefetch")) return false;
-  if (event.request.headers.get("purpose") === "prefetch") return false;
+/**
+ * Gate for pages that can't run the beacon (redirects like /discord): only a
+ * real browser opening it as a top-level page sends these fetch-metadata
+ * headers; scanners and scripts almost never do.
+ */
+export function isBrowserNavigation(event: RequestEvent): boolean {
+  const h = event.request.headers;
+  if (h.get("sec-fetch-mode") !== "navigate") return false;
+  if (h.get("sec-fetch-dest") !== "document") return false;
+  if (h.get("sec-purpose")?.includes("prefetch") || h.get("purpose") === "prefetch") return false;
+  return isHumanClient(event);
+}
 
-  // only real HTML page responses
-  const ct = response.headers.get("content-type") ?? "";
-  if (!ct.includes("text/html")) return false;
-
+function isHumanClient(event: RequestEvent): boolean {
   const ua = event.request.headers.get("user-agent") ?? "";
   if (!ua || BOT_RE.test(ua)) return false;
-
+  // don't count the admin's own browsing
+  const token = event.cookies.get(SESSION_COOKIE);
+  if (token && verifySessionToken(token)) return false;
   return true;
+}
+
+export function isTrackablePath(path: string): boolean {
+  return (
+    path.startsWith("/") &&
+    path.length <= 200 &&
+    !SKIP_PREFIXES.some((s) => path === s || path.startsWith(s + "/"))
+  );
 }
 
 /** Day-salted HMAC of the IP — accurate per-day uniques, no raw PII, no cross-day linkage. */
@@ -52,22 +65,25 @@ function cleanReferrer(ref: string | null, selfHost: string): string | null {
   if (!ref) return null;
   try {
     const url = new URL(ref);
-    if (url.host === selfHost) return null; // internal nav
+    if (url.host === selfHost || url.host === "www." + selfHost) return null;
     return url.host || null;
   } catch {
     return null;
   }
 }
 
-export function recordView(event: RequestEvent): void {
+export function recordPageview(event: RequestEvent, path: string, referrer: string | null): void {
   const h = event.request.headers;
   const ip = h.get("cf-connecting-ip") ?? event.getClientAddress();
-  insertView({
-    ts: Date.now(),
-    path: event.url.pathname,
-    referrer: cleanReferrer(h.get("referer"), event.url.host),
+  const visitorHash = hashIp(ip);
+  const ts = Date.now();
+  if (recentlyViewed(visitorHash, path, ts - DEDUPE_MS)) return;
+  insertPageview({
+    ts,
+    path,
+    referrer: cleanReferrer(referrer, event.url.host),
     country: h.get("cf-ipcountry") ?? null,
     ua: h.get("user-agent"),
-    visitorHash: hashIp(ip),
+    visitorHash,
   });
 }
