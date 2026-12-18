@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { createPost, getAllTags } from '$lib/server/db';
-import { uploadFile, getFileUrl } from '$lib/server/storage';
+import { uploadFile } from '$lib/server/storage';
 import { maybeCompress } from '$lib/server/compress';
 import { SESSION_COOKIE } from '$lib/server/auth';
 import type { Actions, PageServerLoad } from './$types';

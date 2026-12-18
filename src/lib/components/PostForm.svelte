@@ -1,12 +1,12 @@
 <script lang="ts">
     import type { MusicSearchResult, Post } from "$lib/types";
-    import * as Card from "$lib/components/ui/card";
     import { Button } from "$lib/components/ui/button";
     import { Input } from "$lib/components/ui/input";
     import { Label } from "$lib/components/ui/label";
     import { Textarea } from "$lib/components/ui/textarea";
     import { enhance } from "$app/forms";
     import { untrack } from "svelte";
+    import { SvelteMap } from "svelte/reactivity";
     import {
         PaperPlaneIcon,
         Image,
@@ -292,7 +292,7 @@
     let searchResults = $state<ComboboxItem[]>([]);
     let searchLoading = $state(false);
     let comboboxOpen = $state(false);
-    let resultMap = new Map<string, MusicSearchResult>();
+    const resultMap = new SvelteMap<string, MusicSearchResult>();
     let debounceTimer: ReturnType<typeof setTimeout>;
 
     async function handleSearch(query: string) {
@@ -373,7 +373,7 @@
     }
 </script>
 
-{#snippet tbtn(type: string, Icon: any, title: string, extraClass = "")}
+{#snippet tbtn(type: string, Icon: typeof TextB, title: string, extraClass = "")}
     <button
         type="button"
         {title}
@@ -763,7 +763,7 @@
             <div class="flex flex-col gap-1.5">
                 <Label>current attachments</Label>
                 <ul class="text-xs text-muted-foreground space-y-0.5">
-                    {#each post.files as file}
+                    {#each post.files as file (file.key)}
                         <li>{file.name}</li>
                     {/each}
                 </ul>
@@ -775,7 +775,7 @@
 
             {#if selectedFiles.length > 0}
                 <ul class="flex flex-col gap-1">
-                    {#each selectedFiles as file, i}
+                    {#each selectedFiles as file, i (i)}
                         {@const Icon = iconFor(file)}
                         {@const preview = previewUrl(file)}
                         <li

@@ -1,6 +1,5 @@
 <script lang="ts">
     import type { PageProps, ActionData } from "./$types";
-    import { Button } from "$lib/components/ui/button";
     import PostForm from "$lib/components/PostForm.svelte";
     import AdminNav from "$lib/components/AdminNav.svelte";
 

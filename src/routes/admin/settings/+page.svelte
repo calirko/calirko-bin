@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { PageProps } from "./$types";
+    import { untrack } from "svelte";
     import { Button } from "$lib/components/ui/button";
     import AdminNav from "$lib/components/AdminNav.svelte";
     import Input from "$lib/components/ui/input/input.svelte";
@@ -7,9 +8,9 @@
     let { data, form }: PageProps = $props();
 
     let removeBackground = $state(false);
-    let bgPreview = $state<string | null>(data.backgroundUrl);
+    let bgPreview = $state<string | null>(untrack(() => data.backgroundUrl));
     let fileInput = $state<HTMLInputElement | null>(null);
-    let accentColor = $state(data.accentColor ?? "");
+    let accentColor = $state(untrack(() => data.accentColor ?? ""));
 
     function hexToHue(hex: string): number | null {
         const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);

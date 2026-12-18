@@ -76,7 +76,7 @@
         </time>
         {#if post.tags.length > 0}
             <div class="flex gap-1 sm:gap-1.5 flex-wrap">
-                {#each post.tags as tag}
+                {#each post.tags as tag (tag)}
                     <Badge href="/?tab=posts&tag={tag}" variant="outline"
                         ><span
                             ><span class="text-muted-foreground">#</span
@@ -142,6 +142,7 @@
 				[&_img]:max-w-full [&_img]:h-auto [&_img]:my-3
 				[&_hr]:border-0 [&_hr]:my-6"
     >
+        <!-- eslint-disable-next-line svelte/no-at-html-tags -- admin-authored markdown -->
         {@html post.html}
     </div>
 
@@ -159,7 +160,7 @@
                 useOverflowGrid}
             class:grid-cols-3={!useOverflowGrid && imageFiles.length >= 3}
         >
-            {#each gridImages as file, i}
+            {#each gridImages as file, i (file.key)}
                 <button
                     class="overflow-hidden cursor-pointer block"
                     onclick={() => openViewer(i)}
@@ -207,11 +208,11 @@
     <!-- other attachments -->
     {#if otherFiles.length > 0}
         <div class="flex flex-col gap-1" class:pt-1={imageFiles.length === 0}>
-            {#each otherFiles as file}
+            {#each otherFiles as file (file.key)}
                 <a
                     href={file.url}
                     target="_blank"
-                    rel="noopener noreferrer"
+                    rel="external noopener noreferrer"
                     class="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors w-fit"
                 >
                     <FileArrowDownIcon size={14} />

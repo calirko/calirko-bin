@@ -1,6 +1,5 @@
 <script lang="ts">
     import type { PageProps } from "./$types";
-    import * as Card from "$lib/components/ui/card";
     import { Button } from "$lib/components/ui/button";
     import { Link } from "$lib/components/ui/link";
     import { Badge } from "$lib/components/ui/badge";
@@ -59,7 +58,7 @@
         <p class="text-muted-foreground text-sm">no posts yet.</p>
     {:else}
         <div class="flex flex-col">
-            {#each data.posts as post}
+            {#each data.posts as post (post.id)}
                 <PostCard {post} isAdmin={data.isAdmin} />
             {/each}
         </div>
@@ -70,7 +69,7 @@
             <p class="text-muted-foreground text-sm">no tags yet.</p>
         {:else}
             <div class="flex flex-col gap-2">
-                {#each data.tags as tag}
+                {#each data.tags as tag (tag.name)}
                     <div class="flex items-center gap-2">
                         <Badge
                             href="/?tab=posts&tag={tag.name}"
@@ -116,7 +115,7 @@
             {#if data.hasDiscord}join my <a
                     href="/discord"
                     target="_blank"
-                    rel="noopener noreferrer"
+                    rel="external noopener noreferrer"
                     class="text-foreground underline underline-offset-2"
                     >discord</a
                 > or add{:else}add{/if} me, it's calirko (everything's calirko :p)

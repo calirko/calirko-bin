@@ -13,7 +13,6 @@
 import { Client } from 'minio';
 import { readFile, writeFile, copyFile } from 'fs/promises';
 import { resolve } from 'path';
-import { randomUUID } from 'crypto';
 
 const DRY_RUN = process.env.DRY_RUN === '1';
 

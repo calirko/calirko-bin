@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { untrack } from "svelte";
     import { X, CaretLeft, CaretRight } from "phosphor-svelte";
 
     let {
@@ -11,7 +12,7 @@
         open: boolean;
     } = $props();
 
-    let current = $state(startIndex);
+    let current = $state(untrack(() => startIndex));
 
     $effect(() => {
         if (open) current = startIndex;
@@ -82,7 +83,7 @@
         <!-- thumbnail strip — bottom left -->
         {#if urls.length > 1}
             <div class="flex gap-2 px-4 pb-4 justify-start">
-                {#each urls as url, i}
+                {#each urls as url, i (i)}
                     <button
                         class="shrink-0 h-14 w-14 overflow-hidden transition-opacity cursor-pointer
                                {i === current

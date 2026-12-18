@@ -1,7 +1,6 @@
 <script lang="ts">
     import type { Music } from "$lib/types";
     import {
-        MusicNote,
         NoteIcon,
         SpotifyLogoIcon,
         TidalLogoIcon,
@@ -48,7 +47,7 @@
             <a
                 href={music.tidalUrl}
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="external noopener noreferrer"
                 class="text-muted-foreground hover:text-foreground transition-colors"
                 aria-label="Listen on Tidal"
             >
@@ -59,7 +58,7 @@
             <a
                 href={music.spotifyUrl}
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="external noopener noreferrer"
                 class="text-muted-foreground hover:text-foreground transition-colors"
                 aria-label="Listen on Spotify"
             >
@@ -70,7 +69,7 @@
             <a
                 href={music.youtubeUrl}
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="external noopener noreferrer"
                 class="text-muted-foreground hover:text-foreground transition-colors"
                 aria-label="Watch on YouTube"
             >
