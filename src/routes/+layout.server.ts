@@ -32,5 +32,6 @@ export const load: LayoutServerLoad = async () => {
     slogan: settings.slogan,
     accentHue,
     postCount,
+    hasDiscord: !!settings.discordUrl,
   };
 };

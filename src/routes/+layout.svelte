@@ -4,6 +4,7 @@
     import { Button } from "$lib/components/ui/button";
     import { Sun, Moon } from "phosphor-svelte";
     import Footer from "$lib/components/Footer.svelte";
+    import Socials from "$lib/components/Socials.svelte";
     import { page } from "$app/state";
     import { browser } from "$app/environment";
     import { onDestroy } from "svelte";
@@ -142,8 +143,8 @@
 
 <div class="max-w-2xl mx-auto min-h-screen flex flex-col">
         <header class="px-4 sm:px-6 py-4">
-            <div class="flex items-center justify-between">
-                <div>
+            <div class="flex items-center justify-between gap-3">
+                <div class="min-w-0">
                     <a
                         href="/"
                         class="font-bold text-2xl mb-1 typewriter-link relative"
@@ -163,18 +164,22 @@
                         {data.slogan}
                     </p>
                 </div>
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onclick={toggleMode}
-                    aria-label="toggle theme"
-                >
-                    {#if mode.current === "dark"}
-                        <Sun size={15} />
-                    {:else}
-                        <Moon size={15} />
-                    {/if}
-                </Button>
+                <div class="flex items-center gap-1">
+                    <Socials hasDiscord={data.hasDiscord} />
+                    <span class="h-4 w-px bg-border mx-1" aria-hidden="true"></span>
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        onclick={toggleMode}
+                        aria-label="toggle theme"
+                    >
+                        {#if mode.current === "dark"}
+                            <Sun size={15} />
+                        {:else}
+                            <Moon size={15} />
+                        {/if}
+                    </Button>
+                </div>
             </div>
         </header>
 
@@ -182,5 +187,5 @@
             {@render children()}
         </main>
 
-        <Footer postCount={data.postCount} />
+        <Footer postCount={data.postCount} hasDiscord={data.hasDiscord} />
 </div>
